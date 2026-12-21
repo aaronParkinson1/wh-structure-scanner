@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wormhole structure scan</title>
+<style>
+  :root { --bg:#0f1216; --panel:#171b21; --line:#262c35; --text:#d7dde5; --dim:#8a94a3;
+          --vl:#e5534b; --l:#e3a33b; --p:#5b9bd5; --n:#5c6370; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 system-ui, Segoe UI, sans-serif; background:var(--bg); color:var(--text); }
+  header { padding:16px 20px; border-bottom:1px solid var(--line); display:flex; gap:24px; align-items:baseline; flex-wrap:wrap; }
+  h1 { font-size:18px; margin:0; }
+  .meta { color:var(--dim); font-size:13px; }
+  .bar { display:flex; gap:14px; flex-wrap:wrap; align-items:center; padding:12px 20px; background:var(--panel); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:2; }
+  .bar label { color:var(--dim); font-size:13px; display:flex; gap:6px; align-items:center; }
+  input[type=search], select { background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px 8px; font:inherit; }
+  .counts { display:flex; gap:8px; margin-left:auto; }
+  .chip { padding:3px 9px; border-radius:999px; font-size:12px; border:1px solid var(--line); cursor:pointer; user-select:none; }
+  .chip.off { opacity:.35; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { padding:8px 12px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
+  th { color:var(--dim); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; cursor:pointer; white-space:nowrap; position:sticky; top:53px; background:var(--bg); }
+  th.sorted::after { content:" ▾"; } th.sorted.asc::after { content:" ▴"; }
+  tr:hover td { background:#141920; }
+  td.num { text-align:right; font-variant-numeric: tabular-nums; }
+  a { color:#7fb3ff; text-decoration:none; } a:hover { text-decoration:underline; }
+  .badge { display:inline-block; padding:2px 8px; border-radius:4px; font-size:12px; font-weight:600; white-space:nowrap; }
+  .very_likely { background:color-mix(in srgb, var(--vl) 22%, transparent); color:var(--vl); }
+  .likely { background:color-mix(in srgb, var(--l) 22%, transparent); color:var(--l); }
+  .possible { background:color-mix(in srgb, var(--p) 22%, transparent); color:var(--p); }
+  .none { background:color-mix(in srgb, var(--n) 30%, transparent); color:var(--dim); }
+  .ev { font-size:13px; } .ev div { margin-bottom:2px; } .dim { color:var(--dim); }
+  .progress { height:4px; background:var(--line); } .progress > div { height:100%; background:var(--p); }
+  .empty { padding:40px; text-align:center; color:var(--dim); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Wormhole structure scan</h1>
+  <span class="meta" id="meta"></span>
+</header>
+<div class="progress"><div id="prog"></div></div>
+<div class="bar">
+  <input type="search" id="q" placeholder="Search system / corp…">
+  <label>Class
+    <select id="cls"><option value="">All</option><option>1</option><option>2</option><option>3</option></select>
+  </label>
+  <label>Last kill within
+    <select id="recent"><option value="">any time</option><option value="7">7 days</option><option value="30">30 days</option></select>
+  </label>
+  <div class="counts" id="chips"></div>
+</div>
+<table>
+  <thead><tr>
+    <th data-k="name">System</th><th data-k="class">Class</th><th data-k="score" class="sorted">Verdict</th>
+    <th>Evidence</th><th>Likely residents</th><th data-k="kills">Kills (90d)</th><th data-k="last_kill">Last kill</th>
+  </tr></thead>
+  <tbody id="rows"></tbody>
+</table>
+<div class="empty" id="empty" hidden>No systems match.</div>
+
+<script>
+const DATA = /*__DATA__*/null;
+const LABEL = { very_likely:"Very likely", likely:"Likely", possible:"Possible", none:"No evidence" };
+const state = { sort:"score", asc:false, hidden:new Set(["none"]) };
+const rows = Object.values(DATA?.systems || {});
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
+const link = (url, text) => `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(text)}</a>`;
+
+const m = DATA?.meta || {};
+$("meta").textContent = `${m.done ?? 0} of ${m.total ?? "?"} systems scanned · updated ${m.updated ?? "–"}` +
+  (m.running ? " · scan running, page reloads every 30s" : "");
+$("prog").style.width = m.total ? (100 * m.done / m.total) + "%" : "0";
+if (m.running) setTimeout(() => location.reload(), 30000);
+
+function evidence(r) {
+  const out = [];
+  if (r.structure_seen) out.push(`<div><b>${esc(r.structure_seen.type)}</b> fired on a kill ${link(r.structure_seen.url, r.structure_seen.date)} <span class="dim">· ${esc(r.structure_seen.owner)}</span></div>`);
+  if (r.structure_lost) out.push(`<div>${esc(r.structure_lost.type)} destroyed ${link(r.structure_lost.url, r.structure_lost.date)} <span class="dim">· ${esc(r.structure_lost.owner)}${r.structure_lost.count > 1 ? ` (+${r.structure_lost.count - 1} more)` : ""}</span></div>`);
+  if (r.oversize) out.push(`<div>${esc(r.oversize.type)} too heavy to jump in ${link(r.oversize.url, r.oversize.date)} <span class="dim">· ${r.oversize.count} sightings</span></div>`);
+  if (r.pos) out.push(`<div>POS: ${esc(r.pos.type)} ${link(r.pos.url, r.pos.date)}</div>`);
+  if (r.npc_last_hour) out.push(`<div class="dim">${r.npc_last_hour} NPC kills last hour</div>`);
+  // Signals that have no field of their own: show the scanner's wording.
+  for (const t of r.reasons) {
+    if (t.startsWith("zKillboard places")) out.push(`<div><b>Kills next to a player structure</b></div>`);
+    if (t.startsWith("Mobile depots")) out.push(`<div class="dim">Mobile depots / tractor units lost here</div>`);
+  }
+  if (!out.length && r.residents.length) out.push(`<div class="dim">Only resident-corp activity (see next column)</div>`);
+  return out.join("") || `<span class="dim">—</span>`;
+}
+
+function render() {
+  const q = $("q").value.trim().toLowerCase(), cls = $("cls").value, recent = +$("recent").value;
+  const cutoff = recent ? new Date(Date.now() - recent * 864e5).toISOString().slice(0, 10) : null;
+  const counts = { very_likely:0, likely:0, possible:0, none:0 };
+  let list = rows.filter(r => {
+    if (cls && String(r.class) !== cls) return false;
+    if (cutoff && (!r.last_kill || r.last_kill < cutoff)) return false;
+    if (q) {
+      const hay = [r.name, r.structure_seen?.owner, r.structure_lost?.owner, ...r.residents.map(x => x.name)].join(" ").toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    counts[r.verdict]++;
+    return !state.hidden.has(r.verdict);
+  });
+  const k = state.sort, dir = state.asc ? 1 : -1;
+  list.sort((a, b) => ((a[k] ?? "") > (b[k] ?? "") ? 1 : (a[k] ?? "") < (b[k] ?? "") ? -1 : 0) * dir || b.score - a.score);
+
+  $("chips").innerHTML = Object.keys(LABEL).map(v =>
+    `<span class="chip badge ${v} ${state.hidden.has(v) ? "off" : ""}" data-v="${v}">${LABEL[v]} ${counts[v]}</span>`).join("");
+  $("rows").innerHTML = list.map(r => `<tr>
+    <td>${link("https://zkillboard.com/system/" + r.id + "/", r.name)}</td>
+    <td>C${r.class}</td>
+    <td><span class="badge ${r.verdict}">${LABEL[r.verdict]}</span> <span class="dim">${r.score}</span></td>
+    <td class="ev">${evidence(r)}</td>
+    <td class="ev">${r.residents.map(x => `<div>${esc(x.name)} <span class="dim">${x.days}d, last ${esc(x.last)}</span></div>`).join("") || '<span class="dim">—</span>'}</td>
+    <td class="num">${r.kills}</td>
+    <td>${esc(r.last_kill ?? "—")}</td></tr>`).join("");
+  $("empty").hidden = list.length > 0;
+}
+
+document.querySelectorAll("th[data-k]").forEach(th => th.onclick = () => {
+  const k = th.dataset.k;
+  state.asc = state.sort === k ? !state.asc : (k === "name" || k === "class");
+  state.sort = k;
+  document.querySelectorAll("th").forEach(x => x.classList.remove("sorted", "asc"));
+  th.classList.add("sorted"); if (state.asc) th.classList.add("asc");
+  render();
+});
+$("chips").onclick = e => { const v = e.target.dataset.v; if (!v) return;
+  state.hidden.has(v) ? state.hidden.delete(v) : state.hidden.add(v); render(); };
+["q", "cls", "recent"].forEach(id => $(id).oninput = render);
+render();
+</script>
+</body>
+</html>
