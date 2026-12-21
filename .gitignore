@@ -6,3 +6,5 @@ scan.log
 .wh_check_cache.json
 .wh_systems.json
 __pycache__/
+_site/
+.claude/

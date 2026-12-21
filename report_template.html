@@ -2,24 +2,32 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wormhole structure scan</title>
 <style>
   :root { --bg:#0f1216; --panel:#171b21; --line:#262c35; --text:#d7dde5; --dim:#8a94a3;
           --vl:#e5534b; --l:#e3a33b; --p:#5b9bd5; --n:#5c6370; }
   * { box-sizing: border-box; }
   body { margin:0; font:14px/1.45 system-ui, Segoe UI, sans-serif; background:var(--bg); color:var(--text); }
-  header { padding:16px 20px; border-bottom:1px solid var(--line); display:flex; gap:24px; align-items:baseline; flex-wrap:wrap; }
+  header { padding:14px 20px 0; border-bottom:1px solid var(--line); }
+  .top { display:flex; gap:24px; align-items:baseline; flex-wrap:wrap; }
   h1 { font-size:18px; margin:0; }
   .meta { color:var(--dim); font-size:13px; }
+  nav { display:flex; gap:4px; margin-top:12px; }
+  nav a { padding:8px 14px; color:var(--dim); border-bottom:2px solid transparent; text-decoration:none !important; }
+  nav a.on { color:var(--text); border-color:var(--p); }
   .bar { display:flex; gap:14px; flex-wrap:wrap; align-items:center; padding:12px 20px; background:var(--panel); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:2; }
   .bar label { color:var(--dim); font-size:13px; display:flex; gap:6px; align-items:center; }
-  input[type=search], select { background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px 8px; font:inherit; }
+  input[type=search], input[type=text], select { background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px 8px; font:inherit; }
+  button { background:var(--p); color:#fff; border:0; border-radius:6px; padding:7px 14px; font:inherit; font-weight:600; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:default; }
   .counts { display:flex; gap:8px; margin-left:auto; }
   .chip { padding:3px 9px; border-radius:999px; font-size:12px; border:1px solid var(--line); cursor:pointer; user-select:none; }
   .chip.off { opacity:.35; }
   table { width:100%; border-collapse:collapse; }
   th, td { padding:8px 12px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
-  th { color:var(--dim); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; cursor:pointer; white-space:nowrap; position:sticky; top:53px; background:var(--bg); }
+  th { color:var(--dim); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; white-space:nowrap; background:var(--bg); }
+  #tableView th { cursor:pointer; position:sticky; top:53px; }
   th.sorted::after { content:" ▾"; } th.sorted.asc::after { content:" ▴"; }
   tr:hover td { background:#141920; }
   td.num { text-align:right; font-variant-numeric: tabular-nums; }
@@ -32,47 +40,84 @@
   .ev { font-size:13px; } .ev div { margin-bottom:2px; } .dim { color:var(--dim); }
   .progress { height:4px; background:var(--line); } .progress > div { height:100%; background:var(--p); }
   .empty { padding:40px; text-align:center; color:var(--dim); }
+  #checkView { padding:20px; max-width:1000px; }
+  #checkView form { display:flex; gap:8px; margin-bottom:8px; }
+  #checkView h2 { font-size:20px; margin:18px 0 4px; }
+  #checkView h3 { font-size:13px; color:var(--dim); text-transform:uppercase; letter-spacing:.04em; margin:22px 0 6px; }
+  #checkView ul { margin:8px 0; padding-left:20px; }
+  .note { color:var(--dim); font-size:13px; margin:6px 0 0; }
+  .err { color:var(--vl); }
 </style>
 </head>
 <body>
 <header>
-  <h1>Wormhole structure scan</h1>
-  <span class="meta" id="meta"></span>
+  <div class="top">
+    <h1>Wormhole structure scan</h1>
+    <span class="meta" id="meta"></span>
+  </div>
+  <nav>
+    <a href="#table" id="tabTable">All C1–C3 systems</a>
+    <a href="#check" id="tabCheck">Check one system</a>
+  </nav>
 </header>
-<div class="progress"><div id="prog"></div></div>
-<div class="bar">
-  <input type="search" id="q" placeholder="Search system / corp…">
-  <label>Class
-    <select id="cls"><option value="">All</option><option>1</option><option>2</option><option>3</option></select>
-  </label>
-  <label>Last kill within
-    <select id="recent"><option value="">any time</option><option value="7">7 days</option><option value="30">30 days</option></select>
-  </label>
-  <div class="counts" id="chips"></div>
-</div>
-<table>
-  <thead><tr>
-    <th data-k="name">System</th><th data-k="class">Class</th><th data-k="score" class="sorted">Verdict</th>
-    <th>Evidence</th><th>Likely residents</th><th data-k="kills">Kills (90d)</th><th data-k="last_kill">Last kill</th>
-  </tr></thead>
-  <tbody id="rows"></tbody>
-</table>
-<div class="empty" id="empty" hidden>No systems match.</div>
+
+<section id="tableView">
+  <div class="progress"><div id="prog"></div></div>
+  <div class="bar">
+    <input type="search" id="q" placeholder="Search system / corp…">
+    <label>Class
+      <select id="cls"><option value="">All</option><option>1</option><option>2</option><option>3</option></select>
+    </label>
+    <label>Last kill within
+      <select id="recent"><option value="">any time</option><option value="7">7 days</option><option value="30">30 days</option></select>
+    </label>
+    <div class="counts" id="chips"></div>
+  </div>
+  <table>
+    <thead><tr>
+      <th data-k="name">System</th><th data-k="class">Class</th><th data-k="score" class="sorted">Verdict</th>
+      <th>Evidence</th><th>Likely residents</th><th data-k="kills">Kills (90d)</th><th data-k="last_kill">Last kill</th>
+    </tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <div class="empty" id="empty" hidden>No systems match.</div>
+</section>
+
+<section id="checkView" hidden>
+  <form id="checkForm">
+    <input type="text" id="sysInput" placeholder="J123456" autocomplete="off" spellcheck="false">
+    <button id="checkBtn">Check</button>
+  </form>
+  <p class="note">Runs live in your browser against zKillboard and EVE's ESI API (last 90 days, up to 600 kills).
+    Any wormhole class works. Private structures are invisible to public data, so "no evidence" never proves a system is empty.</p>
+  <div id="checkOut"></div>
+</section>
 
 <script>
-const DATA = /*__DATA__*/null;
+const EMBEDDED = /*__DATA__*/null;
 const LABEL = { very_likely:"Very likely", likely:"Likely", possible:"Possible", none:"No evidence" };
-const state = { sort:"score", asc:false, hidden:new Set(["none"]) };
-const rows = Object.values(DATA?.systems || {});
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
 const link = (url, text) => `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(text)}</a>`;
+const verdictKey = s => s >= 100 ? "very_likely" : s >= 50 ? "likely" : s >= 25 ? "possible" : "none";
 
-const m = DATA?.meta || {};
-$("meta").textContent = `${m.done ?? 0} of ${m.total ?? "?"} systems scanned · updated ${m.updated ?? "–"}` +
-  (m.running ? " · scan running, page reloads every 30s" : "");
-$("prog").style.width = m.total ? (100 * m.done / m.total) + "%" : "0";
-if (m.running) setTimeout(() => location.reload(), 30000);
+/* ============================== tabs ============================== */
+function route() {
+  const h = location.hash;
+  const check = h.startsWith("#check");
+  $("tableView").hidden = check; $("checkView").hidden = !check;
+  $("tabTable").classList.toggle("on", !check); $("tabCheck").classList.toggle("on", check);
+  const m = h.match(/^#check=(\S+)/);
+  if (m && $("sysInput").value.toUpperCase() !== decodeURIComponent(m[1]).toUpperCase()) {
+    $("sysInput").value = decodeURIComponent(m[1]);
+    runCheck();
+  }
+}
+addEventListener("hashchange", route);
+
+/* ============================== table view ============================== */
+const state = { sort:"score", asc:false, hidden:new Set(["none"]) };
+let rows = [];
 
 function evidence(r) {
   const out = [];
@@ -81,7 +126,6 @@ function evidence(r) {
   if (r.oversize) out.push(`<div>${esc(r.oversize.type)} too heavy to jump in ${link(r.oversize.url, r.oversize.date)} <span class="dim">· ${r.oversize.count} sightings</span></div>`);
   if (r.pos) out.push(`<div>POS: ${esc(r.pos.type)} ${link(r.pos.url, r.pos.date)}</div>`);
   if (r.npc_last_hour) out.push(`<div class="dim">${r.npc_last_hour} NPC kills last hour</div>`);
-  // Signals that have no field of their own: show the scanner's wording.
   for (const t of r.reasons) {
     if (t.startsWith("zKillboard places")) out.push(`<div><b>Kills next to a player structure</b></div>`);
     if (t.startsWith("Mobile depots")) out.push(`<div class="dim">Mobile depots / tractor units lost here</div>`);
@@ -94,7 +138,7 @@ function render() {
   const q = $("q").value.trim().toLowerCase(), cls = $("cls").value, recent = +$("recent").value;
   const cutoff = recent ? new Date(Date.now() - recent * 864e5).toISOString().slice(0, 10) : null;
   const counts = { very_likely:0, likely:0, possible:0, none:0 };
-  let list = rows.filter(r => {
+  const list = rows.filter(r => {
     if (cls && String(r.class) !== cls) return false;
     if (cutoff && (!r.last_kill || r.last_kill < cutoff)) return false;
     if (q) {
@@ -110,7 +154,7 @@ function render() {
   $("chips").innerHTML = Object.keys(LABEL).map(v =>
     `<span class="chip badge ${v} ${state.hidden.has(v) ? "off" : ""}" data-v="${v}">${LABEL[v]} ${counts[v]}</span>`).join("");
   $("rows").innerHTML = list.map(r => `<tr>
-    <td>${link("https://zkillboard.com/system/" + r.id + "/", r.name)}</td>
+    <td>${link("https://zkillboard.com/system/" + r.id + "/", r.name)} <a href="#check=${esc(r.name)}" title="Re-check live" class="dim">↻</a></td>
     <td>C${r.class}</td>
     <td><span class="badge ${r.verdict}">${LABEL[r.verdict]}</span> <span class="dim">${r.score}</span></td>
     <td class="ev">${evidence(r)}</td>
@@ -124,14 +168,205 @@ document.querySelectorAll("th[data-k]").forEach(th => th.onclick = () => {
   const k = th.dataset.k;
   state.asc = state.sort === k ? !state.asc : (k === "name" || k === "class");
   state.sort = k;
-  document.querySelectorAll("th").forEach(x => x.classList.remove("sorted", "asc"));
+  document.querySelectorAll("#tableView th").forEach(x => x.classList.remove("sorted", "asc"));
   th.classList.add("sorted"); if (state.asc) th.classList.add("asc");
   render();
 });
 $("chips").onclick = e => { const v = e.target.dataset.v; if (!v) return;
   state.hidden.has(v) ? state.hidden.delete(v) : state.hidden.add(v); render(); };
 ["q", "cls", "recent"].forEach(id => $(id).oninput = render);
-render();
+
+async function loadTable() {
+  let data = EMBEDDED;
+  if (!data) {
+    try { const r = await fetch("results.json", { cache: "no-cache" }); if (r.ok) data = await r.json(); } catch {}
+  }
+  if (!data) {
+    $("meta").textContent = "No scan results published yet - use “Check one system”.";
+    $("empty").textContent = "No scan results yet."; $("empty").hidden = false;
+    return;
+  }
+  rows = Object.values(data.systems || {});
+  const m = data.meta || {};
+  $("meta").textContent = `${m.done ?? 0} of ${m.total ?? "?"} systems scanned · updated ${m.updated ?? "–"}` +
+    (m.running ? " · scan running, page reloads every 30s" : "");
+  $("prog").style.width = m.total ? (100 * m.done / m.total) + "%" : "0";
+  if (m.running && EMBEDDED) setTimeout(() => { if (!location.hash.startsWith("#check")) location.reload(); }, 30000);
+  render();
+}
+
+/* ============================== live checker ============================== */
+// Port of wh_check.py: same signals, same scoring.
+const ESI = "https://esi.evetech.net/latest", ZKB = "https://zkillboard.com/api";
+const CAT_SHIP = 6, CAT_DEPLOYABLE = 22, CAT_STARBASE = 23, CAT_STRUCTURE = 65;
+const REGION_CLASS = { A:1, B:2, C:3, D:4, E:5, F:6 };
+const SPECIAL = { G:"Thera", H:"C13 (shattered frigate hole)", K:"Drifter (C14-C18)" };
+const MAX_JUMP_MASS = { 1:62e6, 2:375e6, 3:375e6, 4:375e6 };
+const DAYS = 90, PAGES = 3;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function getJSON(url, body) {
+  for (let attempt = 0; ; attempt++) {
+    const r = await fetch(url, body ? { method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify(body) } : {});
+    if (r.status === 404) return null;
+    if (r.ok) return r.json();
+    if (attempt >= 2) throw new Error(`${new URL(url).host} returned ${r.status}`);
+    await sleep(r.status === 429 || r.status === 420 ? 8000 : 1500);
+  }
+}
+async function pool(items, n, fn) {
+  const out = new Array(items.length); let i = 0;
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => {
+    while (i < items.length) { const k = i++; out[k] = await fn(items[k]); }
+  }));
+  return out;
+}
+
+const store = (() => { try { return JSON.parse(localStorage.getItem("whTypeCache")) || { types:{}, groups:{} }; } catch { return { types:{}, groups:{} }; } })();
+const saveStore = () => { try { localStorage.setItem("whTypeCache", JSON.stringify(store)); } catch {} };
+
+async function typeInfo(ids) {
+  const miss = ids.filter(t => !store.types[t]);
+  await pool(miss, 10, async t => {
+    const d = await getJSON(`${ESI}/universe/types/${t}/`);
+    if (d) store.types[t] = { name:d.name, mass:d.mass || 0, group:d.group_id };
+  });
+  const gmiss = [...new Set(ids.map(t => store.types[t]?.group).filter(g => g != null && !store.groups[g]))];
+  await pool(gmiss, 10, async g => {
+    const d = await getJSON(`${ESI}/universe/groups/${g}/`);
+    if (d) store.groups[g] = { name:d.name, category:d.category_id };
+  });
+  saveStore();
+  const out = {};
+  for (const t of ids) { const ti = store.types[t]; if (ti) out[t] = { ...ti, category: store.groups[ti.group]?.category }; }
+  return out;
+}
+
+function analyse(wclass, kills, npc, ti) {
+  const cat = t => ti[t]?.category;
+  const ev = { structure_attacker:[], structure_loss:[], pos:[], oversize:[], deployables:[], near_structure:[] };
+  const corpDays = {}, corpCount = {};
+  const maxMass = MAX_JUMP_MASS[wclass];
+  for (const k of kills) {
+    const day = k.killmail_time.slice(0, 10), v = k.victim, vt = v.ship_type_id;
+    const url = `https://zkillboard.com/kill/${k.killmail_id}/`;
+    for (const c of new Set([v.corporation_id, ...k.attackers.map(a => a.corporation_id)])) {
+      if (c && c > 2000000) { (corpDays[c] ??= new Set()).add(day); corpCount[c] = (corpCount[c] || 0) + 1; }
+    }
+    if (cat(vt) === CAT_STRUCTURE) ev.structure_loss.push({ day, type:ti[vt].name, corp:v.corporation_id, url });
+    else if (cat(vt) === CAT_STARBASE) ev.pos.push({ day, type:ti[vt].name, role:"lost", corp:v.corporation_id, url });
+    else if (cat(vt) === CAT_DEPLOYABLE) ev.deployables.push({ day, type:ti[vt].name, corp:v.corporation_id, url });
+    for (const a of k.attackers) {
+      const at = a.ship_type_id;
+      if (cat(at) === CAT_STRUCTURE) ev.structure_attacker.push({ day, type:ti[at].name, corp:a.corporation_id, url });
+      else if (cat(at) === CAT_STARBASE) ev.pos.push({ day, type:ti[at].name, role:"shooting", corp:a.corporation_id, url });
+    }
+    if (maxMass) {
+      const pilots = [[vt, v.corporation_id, "lost"], ...k.attackers.map(a => [a.ship_type_id, a.corporation_id, "flying"])];
+      for (const [t, c, role] of pilots)
+        if (t && cat(t) === CAT_SHIP && ti[t].mass > maxMass) ev.oversize.push({ day, type:ti[t].name, role, corp:c, url });
+    }
+    const loc = k.zkb?.locationID || 0;
+    if (loc > 1e12) ev.near_structure.push({ day, loc, url });
+  }
+  const residents = [];
+  for (const [c, set] of Object.entries(corpDays)) {
+    const ds = [...set].sort(), span = (Date.parse(ds.at(-1)) - Date.parse(ds[0])) / 864e5;
+    if (ds.length >= 4 && span >= 14) residents.push({ corp:+c, days:ds.length, kills:corpCount[c], first:ds[0], last:ds.at(-1) });
+  }
+  residents.sort((a, b) => b.days - a.days);
+
+  let score = 0; const reasons = [];
+  if (ev.structure_attacker.length) { score += 100; reasons.push("A structure fought on a killmail - a live structure was there on that date."); }
+  if (ev.near_structure.length) { score += 60; reasons.push("zKillboard places kills next to a player structure."); }
+  if (ev.oversize.length) { score += 40; reasons.push("Ships too heavy to jump into this class were seen - likely built in-system."); }
+  if (ev.pos.length) { score += 30; reasons.push("Starbase (POS) activity seen - an older-style structure, not Upwell."); }
+  if (ev.structure_loss.length) {
+    const newest = ev.structure_loss.map(e => e.day).sort().at(-1);
+    const stillHere = [...new Set(ev.structure_loss.map(e => e.corp))].some(c => corpDays[c] && [...corpDays[c]].some(d => d > newest));
+    score += stillHere ? 25 : 10;
+    reasons.push("Structure(s) destroyed here" + (stillHere ? " and the owner kept operating afterwards - may have re-anchored." : " - owner not seen since, may have been evicted."));
+  }
+  if (residents.length) { score += 25; reasons.push(`${residents.length} corp(s) look resident (active across 2+ weeks).`); }
+  if ((npc?.npc_kills || 0) > 0) { score += 10; reasons.push(`${npc.npc_kills} NPC kills in the last hour - someone is running sites.`); }
+  if (ev.deployables.length) { score += 5; reasons.push("Mobile depots / tractor units lost here - people stage in the system."); }
+  return { score, verdict: verdictKey(score), reasons, ev, residents };
+}
+
+let checking = false;
+async function runCheck() {
+  if (checking) return;
+  const name = $("sysInput").value.trim().toUpperCase();
+  if (!name) return;
+  checking = true; $("checkBtn").disabled = true;
+  const out = $("checkOut");
+  const status = msg => out.innerHTML = `<p class="dim">${esc(msg)}</p>`;
+  try {
+    status("Looking up system…");
+    const ids = await getJSON(`${ESI}/universe/ids/`, [name]);
+    const sysId = ids?.systems?.[0]?.id;
+    if (!sysId) throw new Error(`No system called ${name}.`);
+    const s = await getJSON(`${ESI}/universe/systems/${sysId}/`);
+    const c = await getJSON(`${ESI}/universe/constellations/${s.constellation_id}/`);
+    const reg = await getJSON(`${ESI}/universe/regions/${c.region_id}/`);
+    const isWh = sysId >= 31000000;
+    const wclass = isWh ? REGION_CLASS[reg.name[0]] : null;
+    const special = isWh ? SPECIAL[reg.name[0]] : null;
+
+    const cutoff = new Date(Date.now() - DAYS * 864e5).toISOString();
+    const kills = [];
+    for (let p = 1; p <= PAGES; p++) {
+      status(`Reading zKillboard page ${p}…`);
+      const batch = await getJSON(`${ZKB}/systemID/${sysId}/page/${p}/`) || [];
+      let old = false;
+      for (const k of batch) { if (k.killmail_time < cutoff) old = true; else kills.push(k); }
+      if (old || batch.length < 200) break;
+      await sleep(1100);
+    }
+    status(`Looking up ${kills.length} killmails' ships…`);
+    const npcAll = await getJSON(`${ESI}/universe/system_kills/`) || [];
+    const npc = npcAll.find(r => r.system_id === sysId) || {};
+    const typeIds = [...new Set(kills.flatMap(k => [k.victim.ship_type_id, ...k.attackers.map(a => a.ship_type_id)]).filter(Boolean))];
+    const ti = await typeInfo(typeIds);
+    const r = analyse(wclass, kills, npc, ti);
+
+    const nameIds = [...new Set([...Object.values(r.ev).flat().map(e => e.corp), ...r.residents.slice(0, 8).map(x => x.corp)].filter(Boolean))];
+    const nm = {};
+    for (let i = 0; i < nameIds.length; i += 900)
+      for (const x of await getJSON(`${ESI}/universe/names/`, nameIds.slice(i, i + 900)) || []) nm[x.id] = x.name;
+    const n = id => esc(nm[id] || id || "?");
+
+    const section = (title, list, fmt, limit = 8) => !list.length ? "" :
+      `<h3>${title} (${list.length})</h3><table><tbody>${[...list].sort((a, b) => b.day.localeCompare(a.day)).slice(0, limit).map(fmt).join("")}</tbody></table>`;
+    const kl = e => link(e.url, e.day);
+    const desc = wclass ? `Class C${wclass}` : special ? special : "Not a wormhole - heavy-ship check skipped";
+    out.innerHTML = `
+      <h2>${link(`https://zkillboard.com/system/${sysId}/`, s.name)} <span class="badge ${r.verdict}">${LABEL[r.verdict]}</span> <span class="dim" style="font-size:14px">score ${r.score}</span></h2>
+      <div class="dim">${esc(desc)} · region ${esc(reg.name)} · ${kills.length} kills in ${DAYS} days · last hour ${npc.npc_kills || 0} NPC / ${npc.ship_kills || 0} ship kills</div>
+      ${r.reasons.length ? `<ul>${r.reasons.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : `<p class="dim">Nothing in public data. This does not prove the system is empty.</p>`}
+      ${section("Structures shooting on killmails", r.ev.structure_attacker, e => `<tr><td>${kl(e)}</td><td><b>${esc(e.type)}</b></td><td>${n(e.corp)}</td></tr>`)}
+      ${section("Kills next to a structure", r.ev.near_structure, e => `<tr><td>${kl(e)}</td><td class="dim">structure id ${e.loc}</td></tr>`)}
+      ${section("Structures destroyed", r.ev.structure_loss, e => `<tr><td>${kl(e)}</td><td>${esc(e.type)}</td><td>${n(e.corp)}</td></tr>`)}
+      ${section("Starbase (POS) activity", r.ev.pos, e => `<tr><td>${kl(e)}</td><td>${esc(e.type)} <span class="dim">(${e.role})</span></td><td>${n(e.corp)}</td></tr>`)}
+      ${section("Ships too heavy to jump in", r.ev.oversize, e => `<tr><td>${kl(e)}</td><td>${esc(e.type)} <span class="dim">(${e.role})</span></td><td>${n(e.corp)}</td></tr>`)}
+      ${section("Deployables lost", r.ev.deployables, e => `<tr><td>${kl(e)}</td><td>${esc(e.type)}</td><td>${n(e.corp)}</td></tr>`, 5)}
+      ${r.residents.length ? `<h3>Likely resident corps</h3><table><tbody>${r.residents.slice(0, 8).map(x =>
+        `<tr><td>${n(x.corp)}</td><td class="dim">active ${x.days} days, ${x.kills} killmails, ${x.first} → ${x.last}</td></tr>`).join("")}</tbody></table>` : ""}`;
+  } catch (e) {
+    out.innerHTML = `<p class="err">${esc(e.message || e)}</p>`;
+  } finally {
+    checking = false; $("checkBtn").disabled = false;
+  }
+}
+$("checkForm").onsubmit = e => {
+  e.preventDefault();
+  const v = $("sysInput").value.trim().toUpperCase();
+  if (!v) return;
+  if (location.hash === `#check=${v}`) runCheck(); else location.hash = `check=${v}`;
+};
+
+loadTable();
+route();
 </script>
 </body>
 </html>

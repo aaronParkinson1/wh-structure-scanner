@@ -1,0 +1,61 @@
+name: Daily scan and publish
+
+on:
+  schedule:
+    - cron: "0 6 * * *"     # 06:00 UTC daily
+  workflow_dispatch:         # "Run workflow" button
+  push:
+    branches: [main]         # page changes publish straight away (reuses cached results)
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # Keep results and ESI caches between runs, so a push only re-scans stale systems.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            results.json
+            .wh_check_cache.json
+            .wh_systems.json
+          key: scan-${{ github.run_id }}
+          restore-keys: scan-
+
+      - name: Scan C1-C3 wormholes
+        run: python scan_all.py --max-age 20
+
+      - name: Build site
+        run: |
+          mkdir -p _site
+          cp report_template.html _site/index.html
+          cp results.json _site/results.json
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: scan
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

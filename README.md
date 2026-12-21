@@ -3,6 +3,10 @@
 Guesses whether a wormhole system has an Upwell structure (or a POS), using only
 public data from [zKillboard](https://zkillboard.com) and EVE's [ESI](https://esi.evetech.net) API.
 
+**Use it in your browser: https://aaronparkinson1.github.io/wh-structure-scanner/**
+The full C1–C3 table is re-scanned daily by GitHub Actions. The "Check one system" tab
+runs a live check on any J-code. To link straight to a check, use `…/#check=J123456`.
+
 > **It can't prove a system is empty.** Private structures aren't in any public API.
 > A quiet system with an unbothered citadel leaves no trace. Only being in the system is certain.
 
